@@ -62,4 +62,40 @@ M.choose_merge_request = function(opts)
   end)
 end
 
+---@class OpenMergeRequestOptions
+---@field iid integer The IID of the merge request in the current repository's project
+---@field open_reviewer? boolean Open the reviewer once the MR is loaded (default: show the summary)
+
+---Load the merge request with the given IID and open the reviewer or the summary for it,
+---without switching branches. The MR is reviewed against the current working directory's
+---repository, which may be on a detached HEAD (e.g. a colocated Jujutsu repository). The
+---server is (re)started for it, so this is also how to switch between repositories.
+---@param opts OpenMergeRequestOptions
+M.open_merge_request = function(opts)
+  if reviewer.is_open then
+    reviewer.close()
+  end
+
+  local function after()
+    state.clear_data()
+    if opts.open_reviewer then
+      require("gitlab").review()
+    else
+      require("gitlab").summary()
+    end
+  end
+
+  state.chosen_mr_iid = opts.iid
+  local server = require("gitlab.server")
+  if state.go_server_running then
+    server.restart(after)
+    return
+  end
+  if not state.initialized and not state.set_plugin_configuration() then
+    state.chosen_mr_iid = 0
+    return
+  end
+  server.build_and_start(after)
+end
+
 return M

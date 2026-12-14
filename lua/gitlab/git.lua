@@ -55,14 +55,33 @@ end
 ---Return the name of the upstream branch for the current branch or nil if it can't be found.
 ---TODO: This should really be called "get_upstream_branch", and the use of "remote
 ---branch" should be revised throughout this module.
+---
+---On a detached HEAD (e.g. a colocated Jujutsu repository) or a branch without an upstream,
+---falls back to the merge request's source branch on the configured remote, once the MR info
+---is loaded.
 ---@return string?
 M.get_remote_branch = function()
-  local remote_branch, err = run_system({ "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}" })
-  if err or remote_branch == "" then
-    require("gitlab.utils").notify("Could not get remote branch: " .. err, vim.log.levels.ERROR)
-    return nil
+  if M.get_current_branch() ~= nil then
+    local remote_branch =
+      vim.fn.trim(vim.fn.system({ "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}" }))
+    if vim.v.shell_error == 0 and remote_branch ~= "" then
+      return remote_branch
+    end
   end
-  return remote_branch
+  local state = require("gitlab.state")
+  local source_branch = state.INFO and state.INFO.source_branch
+  if source_branch ~= nil and source_branch ~= "" then
+    return state.settings.connection_settings.remote .. "/" .. source_branch
+  end
+  require("gitlab.utils").notify("Could not get remote branch: no upstream branch", vim.log.levels.ERROR)
+  return nil
+end
+
+---Return the local ref to compare with the remote: the current branch, or HEAD when it is
+---detached (e.g. in a colocated Jujutsu repository, where git's HEAD is detached by design).
+---@return string
+M.get_local_ref = function()
+  return M.get_current_branch() or "HEAD"
 end
 
 ---Fetch the remote branch.
@@ -216,7 +235,7 @@ end
 ---@param log_level vim.log.levels The log level with which user will be notified
 ---@return boolean
 M.check_current_branch_up_to_date_on_remote = function(log_level)
-  local current_branch = M.get_current_branch()
+  local current_branch = M.get_local_ref()
   local remote_branch = M.get_remote_branch()
   local ahead, behind = M.get_ahead_behind(current_branch, remote_branch)
   require("gitlab.state").ahead_behind = { ahead, behind }

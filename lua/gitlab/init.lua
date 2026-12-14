@@ -107,6 +107,7 @@ return {
   data = data.data,
   print_settings = state.print_settings,
   choose_merge_request = async.sequence({ merge_requests_dep }, merge_requests.choose_merge_request),
+  open_merge_request = merge_requests.open_merge_request,
   choose_merge_request_by_username = async.sequence(
     { project_members, merge_requests_by_username_dep },
     merge_requests.choose_merge_request

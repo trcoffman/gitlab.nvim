@@ -119,7 +119,7 @@ end
 ---gitlab.git.check_current_branch_up_to_date_on_remote.
 M.check_current_branch_up_to_date_on_remote = function()
   local git = require("gitlab.git")
-  local current_branch = git.get_current_branch()
+  local current_branch = git.get_local_ref()
   local remote_branch = git.get_remote_branch()
   M.get_ahead_behind(current_branch, remote_branch, check_up_to_date_callback)
 end

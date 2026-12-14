@@ -915,6 +915,26 @@ reviewer pane when the MR is chosen.
             member of the current project.
             • {state} [optional]: (string) The status of the MR, e.g. "opened" or "all"
 
+                                              *gitlab.nvim.open_merge_request*
+gitlab.open_merge_request({opts}) ~
+
+Load the merge request with the given IID in the current project and show its
+summary (or open the reviewer pane), without checking out its branch. The MR
+is reviewed against the repository of the current working directory, which
+may be on a detached HEAD, as in a colocated Jujutsu repository: the local
+side of the up-to-date checks is then `HEAD`, and the remote side the MR's
+source branch. The server is (re)started for the MR, so this also switches
+between repositories.
+>lua
+  require("gitlab").open_merge_request({ iid = 42 })
+  require("gitlab").open_merge_request({ iid = 42, open_reviewer = true })
+<
+    Parameters: ~
+        • {opts}: (table)
+            • {iid}: (integer) The IID of the merge request.
+            • {open_reviewer}: (boolean?) Open the reviewer pane instead of
+            the summary. False by default.
+
                                                           *gitlab.nvim.review*
 gitlab.review() ~
 

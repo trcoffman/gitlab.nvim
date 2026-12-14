@@ -70,13 +70,9 @@ end
 M.load_discussions = function(on_success)
   state.discussion_tree.updating = state.discussion_tree.updating + 1
   local git = require("gitlab.git")
-  require("gitlab.git_async").get_ahead_behind(
-    git.get_current_branch(),
-    git.get_remote_branch(),
-    function(ahead, behind)
-      state.ahead_behind = { ahead, behind }
-    end
-  )
+  require("gitlab.git_async").get_ahead_behind(git.get_local_ref(), git.get_remote_branch(), function(ahead, behind)
+    state.ahead_behind = { ahead, behind }
+  end)
   state.load_new_state("discussion_data", function(data)
     if not state.DISCUSSION_DATA then
       state.DISCUSSION_DATA = {}

@@ -28,6 +28,8 @@ M.build_and_start = function(callback)
   -- When the user provides their own binary, skip the version check and rebuild cycle.
   -- The user is responsible for keeping their binary up to date.
   local user_provided_binary = state.settings.server.binary_provided
+  -- M.start consumes the chosen MR; keep it for a second start after a rebuild.
+  local chosen_mr_iid = state.chosen_mr_iid
 
   M.start(function()
     if user_provided_binary then
@@ -38,6 +40,7 @@ M.build_and_start = function(callback)
       if versions.plugin_version ~= versions.binary_version then
         M.shutdown(function()
           if M.build(true) then
+            state.chosen_mr_iid = chosen_mr_iid
             M.start(callback)
           end
         end)

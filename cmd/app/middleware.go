@@ -103,12 +103,15 @@ func (m withMrMiddleware) handle(next http.Handler) http.Handler {
 		// If the merge request is already attached, skip the middleware logic
 		if m.data.projectInfo.MergeId == 0 {
 			options := gitlab.ListProjectMergeRequestsOptions{
-				Scope:        gitlab.Ptr("all"),
-				SourceBranch: &m.data.gitInfo.BranchName,
+				Scope: gitlab.Ptr("all"),
 			}
 
+			// A chosen MR is found by its IID alone, so it can be reviewed from any checkout,
+			// including a detached HEAD (e.g. a colocated Jujutsu repository).
 			if pluginOptions.ChosenMrIID != 0 {
 				options.IIDs = gitlab.Ptr([]int64{pluginOptions.ChosenMrIID})
+			} else {
+				options.SourceBranch = &m.data.gitInfo.BranchName
 			}
 
 			mergeRequests, _, err := m.client.ListProjectMergeRequests(m.data.projectInfo.ProjectId, &options)
@@ -131,6 +134,12 @@ func (m withMrMiddleware) handle(next http.Handler) http.Handler {
 
 			mergeIdInt := mergeRequests[0].IID
 			m.data.projectInfo.MergeId = mergeIdInt
+
+			// On a detached HEAD there is no branch to name; use the MR's source branch so that
+			// branch-based lookups (e.g. the latest pipeline) still work.
+			if m.data.gitInfo.BranchName == "HEAD" && mergeRequests[0].SourceBranch != "" {
+				m.data.gitInfo.BranchName = mergeRequests[0].SourceBranch
+			}
 		}
 
 		// Call the next handler if middleware succeeds

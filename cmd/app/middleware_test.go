@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/harrisoncramer/gitlab.nvim/cmd/app/git"
+	gitlab "gitlab.com/gitlab-org/api/client-go"
 )
 
 type FakePayload struct {
@@ -62,6 +63,24 @@ func TestWithMrMiddleware(t *testing.T) {
 		getSuccessData(t, handler, request)
 		if d.projectInfo.MergeId != 10 {
 			t.FailNow()
+		}
+	})
+	t.Run("Finds a chosen MR by IID alone and names a detached HEAD after its source branch", func(t *testing.T) {
+		request := makeRequest(t, http.MethodGet, "/foo", nil)
+		d := data{
+			projectInfo: &ProjectInfo{},
+			gitInfo:     &git.GitData{BranchName: "HEAD"},
+		}
+		pluginOptions.ChosenMrIID = 10
+		defer func() { pluginOptions.ChosenMrIID = 0 }()
+		lister := &recordingMergeRequestLister{}
+		mw := withMr(d, lister)
+		handler := middleware(fakeHandler{}, mw)
+		getSuccessData(t, handler, request)
+		assert(t, d.projectInfo.MergeId, int64(10))
+		assert(t, d.gitInfo.BranchName, "feature")
+		if lister.opts.SourceBranch != nil {
+			t.Fatalf("expected no source branch filter, got %q", *lister.opts.SourceBranch)
 		}
 	})
 	t.Run("Handles when there are no MRs", func(t *testing.T) {
@@ -166,4 +185,13 @@ func TestValidatorMiddleware(t *testing.T) {
 		data := getSuccessData(t, svc, request)
 		assert(t, data.Message, "Comment created successfully")
 	})
+}
+
+type recordingMergeRequestLister struct {
+	opts *gitlab.ListProjectMergeRequestsOptions
+}
+
+func (f *recordingMergeRequestLister) ListProjectMergeRequests(pid interface{}, opt *gitlab.ListProjectMergeRequestsOptions, options ...gitlab.RequestOptionFunc) ([]*gitlab.BasicMergeRequest, *gitlab.Response, error) {
+	f.opts = opt
+	return []*gitlab.BasicMergeRequest{{IID: 10, SourceBranch: "feature"}}, &gitlab.Response{Response: &http.Response{StatusCode: http.StatusOK}}, nil
 }
